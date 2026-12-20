@@ -1,0 +1,72 @@
+! ============================================================
+! R-BR1 - Branch 1 (AS 300) - Cisco 2911
+! DHCP, ACL BR1-IN, GRE spoke
+! ============================================================
+hostname R-BR1
+!
+interface Loopback0
+ ip address 2.2.2.2 255.255.255.255
+!
+interface GigabitEthernet0/0
+ description To R-ISP1
+ ip address 192.168.13.2 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description LAN to SW-BR1
+ ip address 10.2.0.1 255.255.255.0
+ ip access-group BR1-IN in
+ no shutdown
+!
+interface GigabitEthernet0/1.20
+ description VLAN 20 Voice
+ encapsulation dot1Q 20
+ ip address 10.2.20.1 255.255.255.0
+!
+interface Tunnel0
+ description GRE to R-HQ
+ ip address 172.16.1.2 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 192.168.14.2
+!
+ip dhcp excluded-address 10.2.0.1 10.2.0.10
+ip dhcp excluded-address 10.2.20.1 10.2.20.10
+!
+ip dhcp pool BR1
+ network 10.2.0.0 255.255.255.0
+ default-router 10.2.0.1
+ dns-server 10.1.99.10
+ option 150 ip 10.1.20.2
+!
+ip dhcp pool BR1VOICE
+ network 10.2.20.0 255.255.255.0
+ default-router 10.2.20.1
+ option 150 ip 10.1.20.2
+!
+router bgp 300
+ bgp log-neighbor-changes
+ neighbor 192.168.13.1 remote-as 200
+ network 2.2.2.2 mask 255.255.255.255
+ network 10.2.0.0 mask 255.255.255.0
+ network 192.168.13.0 mask 255.255.255.252
+!
+! Static routes send HQ and BR2 traffic through the GRE tunnel
+ip route 10.1.10.0 255.255.255.0 172.16.1.1
+ip route 10.1.20.0 255.255.255.0 172.16.1.1
+ip route 10.1.99.0 255.255.255.0 172.16.1.1
+ip route 10.3.0.0 255.255.255.0 172.16.1.1
+ip route 10.3.20.0 255.255.255.0 172.16.1.1
+ip route 172.16.2.0 255.255.255.252 172.16.1.1
+!
+ip access-list extended BR1-IN
+ permit udp any eq bootpc any eq bootps
+ deny ip 10.2.0.0 0.0.0.255 10.3.0.0 0.0.0.255
+ permit ip 10.2.0.0 0.0.0.255 10.1.10.0 0.0.0.255
+ permit ip 10.2.0.0 0.0.0.255 10.1.20.0 0.0.0.255
+ permit tcp 10.2.0.0 0.0.0.255 host 10.1.99.10 eq www
+ permit tcp 10.2.0.0 0.0.0.255 host 10.1.99.10 eq 443
+ permit udp 10.2.0.0 0.0.0.255 host 10.1.99.10 eq domain
+ permit icmp 10.2.0.0 0.0.0.255 host 10.1.99.10
+ deny ip any any
+!
+end

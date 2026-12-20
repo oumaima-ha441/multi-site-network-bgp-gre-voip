@@ -1,0 +1,82 @@
+! ============================================================
+! R-HQ - Headquarters (AS 100) - Cisco 2911
+! Router-on-a-stick, DHCP, GRE hub
+! ============================================================
+hostname R-HQ
+!
+interface Loopback0
+ ip address 1.1.1.1 255.255.255.255
+!
+interface GigabitEthernet0/0
+ description To R-ISP1
+ ip address 192.168.14.2 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description To R-ISP2
+ ip address 192.168.24.2 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/2
+ description Trunk to SW-HQ
+ no ip address
+ no shutdown
+!
+interface GigabitEthernet0/2.10
+ description VLAN 10 Data
+ encapsulation dot1Q 10
+ ip address 10.1.10.1 255.255.255.0
+!
+interface GigabitEthernet0/2.20
+ description VLAN 20 Voice
+ encapsulation dot1Q 20
+ ip address 10.1.20.1 255.255.255.0
+!
+interface GigabitEthernet0/2.99
+ description VLAN 99 DMZ
+ encapsulation dot1Q 99
+ ip address 10.1.99.1 255.255.255.0
+!
+interface Tunnel0
+ description GRE to R-BR1
+ ip address 172.16.1.1 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 192.168.13.2
+!
+interface Tunnel1
+ description GRE to R-BR2
+ ip address 172.16.2.1 255.255.255.252
+ tunnel source GigabitEthernet0/1
+ tunnel destination 192.168.25.2
+!
+ip dhcp excluded-address 10.1.10.1 10.1.10.10
+ip dhcp excluded-address 10.1.20.1 10.1.20.10
+!
+ip dhcp pool DATA
+ network 10.1.10.0 255.255.255.0
+ default-router 10.1.10.1
+ dns-server 10.1.99.10
+!
+ip dhcp pool VOICE
+ network 10.1.20.0 255.255.255.0
+ default-router 10.1.20.1
+ option 150 ip 10.1.20.2
+!
+router bgp 100
+ bgp log-neighbor-changes
+ neighbor 192.168.14.1 remote-as 200
+ neighbor 192.168.24.1 remote-as 400
+ network 1.1.1.1 mask 255.255.255.255
+ network 10.1.10.0 mask 255.255.255.0
+ network 10.1.20.0 mask 255.255.255.0
+ network 10.1.99.0 mask 255.255.255.0
+ network 192.168.14.0 mask 255.255.255.252
+ network 192.168.24.0 mask 255.255.255.252
+!
+! Static routes push branch traffic into the GRE tunnels (AD 1 beats eBGP AD 20)
+ip route 10.2.0.0 255.255.255.0 172.16.1.2
+ip route 10.2.20.0 255.255.255.0 172.16.1.2
+ip route 10.3.0.0 255.255.255.0 172.16.2.2
+ip route 10.3.20.0 255.255.255.0 172.16.2.2
+!
+end
